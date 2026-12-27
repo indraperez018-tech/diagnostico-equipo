@@ -1,0 +1,49 @@
+# Crea automáticamente los ejecutables para Windows, macOS y Linux
+# cada vez que subes cambios a GitHub (pestaña "Actions").
+name: Compilar ejecutables
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  compilar:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar tkinter (solo Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Crear ejecutable
+        run: pyinstaller --onefile --windowed --name Diagnostico diagnostico.py
+
+      - name: Empaquetar (macOS y Linux conservan el permiso de ejecución)
+        if: runner.os != 'Windows'
+        run: tar -czf Diagnostico-${{ runner.os }}.tar.gz -C dist .
+
+      - name: Subir ejecutable de Windows
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagnostico-Windows
+          path: dist/Diagnostico.exe
+
+      - name: Subir ejecutable de macOS / Linux
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagnostico-${{ runner.os }}
+          path: Diagnostico-${{ runner.os }}.tar.gz
